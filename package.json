@@ -1,9 +1,16 @@
 {
-  "name": "s3-object-store",
-  "version": "1.0.0",
+  "name": "@techbulls/s3-object-store",
+  "version": "1.0.1",
   "description": "",
-  "main": "index.js",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "type": "module",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
   "scripts": {
     "build": "tsc",
     "lint": "eslint .",
