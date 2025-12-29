@@ -22,23 +22,34 @@ export class S3ObjectStore extends BaseS3Client {
   private constructor(config: S3Config) {
     super({ ...config, credentials: config.credentials ?? getAwsCredentials() });
     this.key = config.encryptionKey || process.env.ENCRYPTION_KEY || '';
-    this.mode = config.defaultMode || (this.key ? 'encrypt' : 'decrypt');
+    this.mode = config.defaultMode || (this.key ? 'encrypt' : 'passthrough');
     this.bucket = config.bucket;
     if (!this.bucket) {
       throw new Error('Bucket not provided in object store config');
     }
-    if (!this.key) {
+    if (this.mode === 'encrypt' && !this.key) {
       throw new Error('Encryption key not provided.');
     }
   }
 
   async upload(input: MakeOptional<PutObjectCommandInput, 'Bucket'>) {
     if (!input.Body) {
-      throw new Error('Body is required for encrypted upload');
+      throw new Error('Body is required for upload');
     }
 
+    // Passthrough mode: upload without encryption
+    if (this.mode === 'passthrough') {
+      return this.send(
+        new PutObjectCommand({
+          ...input,
+          Bucket: input.Bucket || this.bucket,
+        })
+      );
+    }
+
+    // Encrypt mode: encrypt before uploading
     const iv = randomBytes(12);
-    const secretKey = await deriveKey(this.key); // Your Argon2-derived Buffer
+    const secretKey = await deriveKey(this.key);
 
     const cipher = createCipheriv('aes-256-gcm', secretKey, iv);
 
@@ -62,7 +73,7 @@ export class S3ObjectStore extends BaseS3Client {
         ...input,
         Bucket: input.Bucket || this.bucket,
         Body: encryptedBody,
-        ContentLength: encryptedBody.length, // Recommended for accuracy
+        ContentLength: encryptedBody.length,
         Metadata: {
           ...(input.Metadata || {}),
           'x-amz-iv': iv.toString('base64'),
@@ -82,7 +93,17 @@ export class S3ObjectStore extends BaseS3Client {
       throw new Error('No body returned from S3');
     }
 
-    // Read metadata
+    // Passthrough mode: return without decryption
+    if (this.mode === 'passthrough') {
+      return {
+        Body: response.Body as SdkStream<Readable>,
+        ContentType: response.ContentType,
+        ContentLength: response.ContentLength,
+        Metadata: response.Metadata,
+      };
+    }
+
+    // Encrypt mode: decrypt the response
     const metadata = response.Metadata || {};
     const ivBase64 = metadata['x-amz-iv'];
     const authTagBase64 = metadata['x-amz-auth-tag'];
@@ -94,7 +115,7 @@ export class S3ObjectStore extends BaseS3Client {
 
     const iv = Buffer.from(ivBase64, 'base64');
     const authTag = Buffer.from(authTagBase64, 'base64');
-    const secretKey = await deriveKey(this.key); // Same Argon2-derived key
+    const secretKey = await deriveKey(this.key);
 
     const decipher = createDecipheriv('aes-256-gcm', secretKey, iv);
     decipher.setAuthTag(authTag);
