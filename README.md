@@ -350,4 +350,4 @@ await store.client.send(
 
 ## License
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for details.
+Licensed under the MIT License. See [LICENSE.md](LICENSE.md) for details.
