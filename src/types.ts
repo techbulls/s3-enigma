@@ -1,9 +1,12 @@
 /**
- * @fileoverview Type definitions for the S3 Object Store library.
+ * @fileoverview Type definitions for the Encrypted S3 Store library.
  * Contains configuration interfaces and utility types used throughout the library.
+ *
+ * @author Aditya Chaphekar <aditya.chaphekar@techbulls.com>
+ * @license Apache-2.0
  */
 
-import { S3ClientConfigType } from '@aws-sdk/client-s3';
+import { GetObjectCommandInput, PutObjectCommandInput } from '@aws-sdk/client-s3';
 
 /**
  * Operation mode for the S3ObjectStore.
@@ -13,42 +16,44 @@ import { S3ClientConfigType } from '@aws-sdk/client-s3';
 export type ModeType = 'encrypt' | 'passthrough';
 
 /**
- * Configuration options for the S3ObjectStore client.
- * Extends the standard AWS S3 client configuration with encryption-specific options.
+ * Upload input options extending S3 PutObjectCommandInput.
+ * Allows specifying a per-operation encryption mode override.
  *
- * @extends S3ClientConfigType
+ * @extends PutObjectCommandInput
  *
- * @property defaultMode - Operation mode ('encrypt' or 'passthrough'). Defaults to 'encrypt' if encryptionKey is provided, otherwise 'passthrough'.
- * @property encryptionKey - Secret key used for AES-256-GCM encryption. Can also be set via ENCRYPTION_KEY environment variable.
- * @property bucket - Default S3 bucket name for all operations. Required.
+ * @property mode - Optional override for the operation mode. If not specified, uses the client's default mode.
  *
  * @example
  * ```typescript
- * const config: S3Config = {
- *   region: 'us-east-1',
- *   bucket: 'my-secure-bucket',
- *   encryptionKey: 'my-secret-key',
- *   defaultMode: 'encrypt'
+ * const uploadInput: IUpload = {
+ *   Bucket: 'my-bucket',
+ *   Key: 'file.txt',
+ *   Body: 'content',
+ *   mode: 'passthrough' // Override to skip encryption for this upload
  * };
  * ```
  */
-export interface S3Config extends S3ClientConfigType {
-  defaultMode?: ModeType;
-  encryptionKey?: string;
-  bucket?: string;
+export interface IUpload extends PutObjectCommandInput {
+  Mode?: ModeType;
 }
 
 /**
- * Utility type that makes specified keys optional in a type.
- * Used to allow omitting the 'Bucket' parameter when a default bucket is configured.
+ * Download input options extending S3 GetObjectCommandInput.
+ * Allows specifying a per-operation encryption mode override.
  *
- * @template T - The original type
- * @template K - The keys to make optional
+ * @extends GetObjectCommandInput
+ *
+ * @property mode - Optional override for the operation mode. If not specified, uses the client's default mode.
  *
  * @example
  * ```typescript
- * // Makes 'Bucket' optional in PutObjectCommandInput
- * type OptionalBucketInput = MakeOptional<PutObjectCommandInput, 'Bucket'>;
+ * const downloadInput: IDownload = {
+ *   Bucket: 'my-bucket',
+ *   Key: 'file.txt',
+ *   mode: 'passthrough' // Override to skip decryption for this download
+ * };
  * ```
  */
-export type MakeOptional<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+export interface IDownload extends GetObjectCommandInput {
+  Mode?: ModeType;
+}

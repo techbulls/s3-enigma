@@ -1,6 +1,6 @@
 {
-  "name": "@techbulls/s3-object-store",
-  "version": "1.0.1",
+  "name": "@techbulls/encrypted-s3-store",
+  "version": "1.0.2",
   "description": "",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -20,18 +20,16 @@
     "prepublishOnly": "npm run build"
   },
   "keywords": [],
-  "author": "",
-  "license": "Apache-2.0",
-  "licenses": [
-    {
-      "type": "Apache-2.0",
-      "url": "http://www.apache.org/licenses/LICENSE-2.0"
-    }
+  "author": "Aditya Chaphekar <aditya.chaphekar@techbulls.com>",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE.md"
   ],
   "packageManager": "pnpm@10.19.0",
   "devDependencies": {
     "@eslint/js": "^9.39.2",
-    "@types/argon2": "^0.15.4",
     "@types/node": "^25.0.3",
     "@typescript-eslint/eslint-plugin": "^8.50.1",
     "@typescript-eslint/parser": "^8.50.1",
@@ -44,8 +42,6 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.958.0",
-    "@aws-sdk/credential-providers": "^3.958.0",
-    "@aws-sdk/types": "^3.957.0",
-    "argon2": "^0.44.0"
+    "@aws-sdk/types": "^3.957.0"
   }
 }
