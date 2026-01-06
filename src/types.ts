@@ -57,3 +57,71 @@ export interface IUpload extends PutObjectCommandInput {
 export interface IDownload extends GetObjectCommandInput {
   Mode?: ModeType;
 }
+
+/**
+ * Metadata returned by custom encrypt function, stored in S3 object metadata.
+ * All values must be strings as they are stored in S3 metadata headers.
+ */
+export interface EncryptionMetadata {
+  [key: string]: string;
+}
+
+/**
+ * Result returned by custom encrypt function.
+ *
+ * @property data - The encrypted data as a Buffer
+ * @property metadata - Key-value pairs to be stored in S3 object metadata for decryption
+ */
+export interface EncryptResult {
+  data: Buffer;
+  metadata: EncryptionMetadata;
+}
+
+/**
+ * Custom encryption function signature.
+ *
+ * @param data - The plaintext data to encrypt
+ * @param key - The encryption key provided to S3ObjectStore
+ * @returns The encrypted data and metadata (can be sync or async)
+ */
+export type EncryptFunction = (data: Buffer, key: string) => Promise<EncryptResult> | EncryptResult;
+
+/**
+ * Custom decryption function signature.
+ *
+ * @param data - The encrypted data to decrypt
+ * @param key - The encryption key provided to S3ObjectStore
+ * @param metadata - The metadata that was stored during encryption
+ * @returns The decrypted plaintext data (can be sync or async)
+ */
+export type DecryptFunction = (
+  data: Buffer,
+  key: string,
+  metadata: EncryptionMetadata
+) => Promise<Buffer> | Buffer;
+
+/**
+ * Custom encryption handler interface.
+ * Both encrypt and decrypt functions must be provided together.
+ *
+ * @example
+ * ```typescript
+ * const customEncryption: CustomEncryption = {
+ *   encrypt: (data, key) => {
+ *     const iv = crypto.randomBytes(16);
+ *     const cipher = crypto.createCipheriv('aes-256-cbc', key, iv);
+ *     const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
+ *     return { data: encrypted, metadata: { iv: iv.toString('base64') } };
+ *   },
+ *   decrypt: (data, key, metadata) => {
+ *     const iv = Buffer.from(metadata.iv, 'base64');
+ *     const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
+ *     return Buffer.concat([decipher.update(data), decipher.final()]);
+ *   }
+ * };
+ * ```
+ */
+export interface CustomEncryption {
+  encrypt: EncryptFunction;
+  decrypt: DecryptFunction;
+}

@@ -8,7 +8,7 @@
 
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { SdkStream } from '@aws-sdk/types';
-import { IDownload, IUpload, ModeType } from './types.js';
+import { CustomEncryption, EncryptionMetadata, IDownload, IUpload, ModeType } from './types.js';
 import { deriveKey } from './utils.js';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -50,12 +50,16 @@ export class S3ObjectStore {
   /** @type {S3Client} The underlying AWS S3 client instance */
   client: S3Client;
 
+  /** @type {CustomEncryption | undefined} Optional custom encryption/decryption functions */
+  customEncryption?: CustomEncryption;
+
   /**
    * Creates a new S3ObjectStore instance.
    *
    * @param client - An initialized AWS S3Client instance
    * @param key - Encryption key for AES-256-GCM. Falls back to ENCRYPTION_KEY environment variable if not provided.
    * @param mode - Operation mode ('encrypt' or 'passthrough'). Defaults to 'encrypt'.
+   * @param customEncryption - Optional custom encryption/decryption functions to replace the default AES-256-GCM implementation.
    * @throws {Error} If no encryption key is provided and ENCRYPTION_KEY environment variable is not set
    *
    * @example
@@ -68,9 +72,20 @@ export class S3ObjectStore {
    *
    * // With passthrough mode (no encryption)
    * const store = new S3ObjectStore(s3Client, 'key', 'passthrough');
+   *
+   * // With custom encryption
+   * const store = new S3ObjectStore(s3Client, 'key', 'encrypt', {
+   *   encrypt: (data, key) => ({ data: myEncrypt(data, key), metadata: { myParam: '...' } }),
+   *   decrypt: (data, key, metadata) => myDecrypt(data, key, metadata.myParam)
+   * });
    * ```
    */
-  constructor(client: S3Client, key?: string, mode?: ModeType) {
+  constructor(
+    client: S3Client,
+    key?: string,
+    mode?: ModeType,
+    customEncryption?: CustomEncryption
+  ) {
     this.client = client;
     const envEncryptionKey = process.env.ENCRYPTION_KEY;
     if (!key && !envEncryptionKey) {
@@ -79,12 +94,18 @@ export class S3ObjectStore {
     this.key = (key || envEncryptionKey) as string;
 
     this.mode = mode ?? 'encrypt';
+    this.customEncryption = customEncryption;
   }
 
   /**
    * Uploads data to S3 with optional encryption.
    *
-   * In 'encrypt' mode:
+   * In 'encrypt' mode with custom encryption:
+   * - Calls the custom encrypt function with data and key
+   * - Stores returned metadata with 'x-amz-custom-' prefix in S3 object metadata
+   * - Sets 'x-amz-encryption' to 'custom'
+   *
+   * In 'encrypt' mode (default AES-256-GCM):
    * - Generates a random 12-byte IV (Initialization Vector)
    * - Generates a random 16-byte salt for key derivation
    * - Derives a 256-bit key using scrypt
@@ -146,17 +167,6 @@ export class S3ObjectStore {
 
     /** Encrypt mode: encrypt data before uploading */
 
-    /** @type {Buffer} iv - 96-bit IV for GCM mode */
-    const iv = randomBytes(12);
-    /** @type {Buffer} salt - 128-bit salt for scrypt key derivation */
-    const salt = randomBytes(16);
-
-    /** Derive encryption key using scrypt (memory-hard, resistant to GPU attacks) */
-    const secretKey = await deriveKey(this.key, salt);
-
-    /** Create AES-256-GCM cipher */
-    const cipher = createCipheriv('aes-256-gcm', secretKey, iv);
-
     /** Convert input body to Buffer for encryption */
     let data: Buffer;
     if (typeof input.Body === 'string') {
@@ -168,6 +178,45 @@ export class S3ObjectStore {
     } else {
       throw new Error('Unsupported Body type: only string, Buffer, or Uint8Array supported');
     }
+
+    /** Use custom encryption if provided */
+    if (this.customEncryption) {
+      const result = await this.customEncryption.encrypt(data, this.key);
+
+      /** Prefix custom metadata keys to avoid conflicts */
+      const customMetadata: EncryptionMetadata = {};
+      for (const [key, value] of Object.entries(result.metadata)) {
+        customMetadata[`x-amz-custom-${key}`] = value;
+      }
+
+      return this.client.send(
+        new PutObjectCommand({
+          ...input,
+          Bucket: input.Bucket || this.bucket,
+          Body: result.data,
+          ContentLength: result.data.length,
+          Metadata: {
+            ...(input.Metadata || {}),
+            ...customMetadata,
+            /** @description Marker indicating custom encryption was used */
+            'x-amz-encryption': 'custom',
+          },
+        })
+      );
+    }
+
+    /** Default AES-256-GCM encryption */
+
+    /** @type {Buffer} iv - 96-bit IV for GCM mode */
+    const iv = randomBytes(12);
+    /** @type {Buffer} salt - 128-bit salt for scrypt key derivation */
+    const salt = randomBytes(16);
+
+    /** Derive encryption key using scrypt (memory-hard, resistant to GPU attacks) */
+    const secretKey = await deriveKey(this.key, salt);
+
+    /** Create AES-256-GCM cipher */
+    const cipher = createCipheriv('aes-256-gcm', secretKey, iv);
 
     /** Encrypt the data */
     const encryptedBody = Buffer.concat([cipher.update(data), cipher.final()]);
@@ -200,7 +249,12 @@ export class S3ObjectStore {
   /**
    * Downloads data from S3 with optional decryption.
    *
-   * In 'encrypt' mode:
+   * In 'encrypt' mode with custom encryption (x-amz-encryption: 'custom'):
+   * - Extracts custom metadata (removes 'x-amz-custom-' prefix)
+   * - Buffers the encrypted stream
+   * - Calls the custom decrypt function with data, key, and metadata
+   *
+   * In 'encrypt' mode (default AES-256-GCM):
    * - Retrieves encryption metadata (IV, salt, auth tag) from S3 object metadata
    * - Derives the decryption key using scrypt with the stored salt
    * - Decrypts the data using AES-256-GCM
@@ -254,10 +308,44 @@ export class S3ObjectStore {
 
     /** Extract encryption metadata from S3 object */
     const metadata = response.Metadata || {};
+    const encryption = metadata['x-amz-encryption'];
+
+    /** Handle custom encryption */
+    if (encryption === 'custom' && this.customEncryption) {
+      /** Extract custom metadata (remove x-amz-custom- prefix) */
+      const customMetadata: EncryptionMetadata = {};
+      for (const [key, value] of Object.entries(metadata)) {
+        if (key.startsWith('x-amz-custom-')) {
+          customMetadata[key.replace('x-amz-custom-', '')] = value;
+        }
+      }
+
+      /** Buffer the stream to get the encrypted data */
+      const chunks: Buffer[] = [];
+      for await (const chunk of response.Body as SdkStream<Readable>) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      const encryptedData = Buffer.concat(chunks);
+
+      /** Decrypt using custom decryption function */
+      const decryptedData = await this.customEncryption.decrypt(
+        encryptedData,
+        this.key,
+        customMetadata
+      );
+
+      return {
+        Body: Readable.from(decryptedData),
+        ContentType: response.ContentType,
+        ContentLength: response.ContentLength,
+        Metadata: response.Metadata,
+      };
+    }
+
+    /** Default AES-256-GCM decryption */
     const ivBase64 = metadata['x-amz-iv'];
     const saltBase64 = metadata['x-amz-salt'];
     const authTagBase64 = metadata['x-amz-auth-tag'];
-    const encryption = metadata['x-amz-encryption'];
 
     /** If encryption metadata is missing, return unencrypted stream */
     if (!ivBase64 || !saltBase64 || !authTagBase64 || encryption !== 'aes-256-gcm') {

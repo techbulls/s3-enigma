@@ -5,6 +5,7 @@ A TypeScript library that provides transparent end-to-end encryption for AWS S3 
 ## Features
 
 - **AES-256-GCM Encryption** - Military-grade encryption for all stored objects
+- **Custom Encryption Support** - Bring your own encryption/decryption functions
 - **Configurable Modes** - Choose between `encrypt` (with encryption) or `passthrough` (without encryption)
 - **Scrypt Key Derivation** - Secure memory-hard key derivation using Node.js built-in crypto
 - **Transparent Encryption/Decryption** - Automatic handling during upload and download
@@ -64,11 +65,12 @@ const result = await store.download({
 
 The `S3ObjectStore` constructor accepts the following parameters:
 
-| Parameter | Type       | Required | Description                                                    |
-| --------- | ---------- | -------- | -------------------------------------------------------------- |
-| `client`  | `S3Client` | Yes      | An initialized AWS S3Client instance                           |
-| `key`     | `string`   | Yes\*    | Encryption key for AES-256-GCM                                 |
-| `mode`    | `ModeType` | No       | Operation mode (`'encrypt'` or `'passthrough'`). Default: `'encrypt'` |
+| Parameter          | Type               | Required | Description                                                           |
+| ------------------ | ------------------ | -------- | --------------------------------------------------------------------- |
+| `client`           | `S3Client`         | Yes      | An initialized AWS S3Client instance                                  |
+| `key`              | `string`           | Yes\*    | Encryption key for AES-256-GCM or custom encryption                   |
+| `mode`             | `ModeType`         | No       | Operation mode (`'encrypt'` or `'passthrough'`). Default: `'encrypt'` |
+| `customEncryption` | `CustomEncryption` | No       | Custom encrypt/decrypt functions to replace default AES-256-GCM       |
 
 \*Required when using `encrypt` mode. Can also be provided via `ENCRYPTION_KEY` environment variable.
 
@@ -250,6 +252,77 @@ const result = await store.download({
 });
 ```
 
+### Custom Encryption
+
+You can provide your own encryption/decryption functions to replace the default AES-256-GCM implementation:
+
+```typescript
+import { S3ObjectStore, CustomEncryption } from '@techbulls/encrypted-s3-store';
+import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
+
+const customEncryption: CustomEncryption = {
+  encrypt: (data: Buffer, key: string) => {
+    // Your custom encryption logic
+    const iv = randomBytes(16);
+    const cipher = createCipheriv('aes-256-cbc', Buffer.from(key.padEnd(32)), iv);
+    const encrypted = Buffer.concat([cipher.update(data), cipher.final()]);
+
+    return {
+      data: encrypted,
+      metadata: {
+        iv: iv.toString('base64'),
+        algorithm: 'aes-256-cbc',
+      },
+    };
+  },
+  decrypt: (data: Buffer, key: string, metadata) => {
+    // Your custom decryption logic using the metadata
+    const iv = Buffer.from(metadata.iv, 'base64');
+    const decipher = createDecipheriv('aes-256-cbc', Buffer.from(key.padEnd(32)), iv);
+    return Buffer.concat([decipher.update(data), decipher.final()]);
+  },
+};
+
+const store = new S3ObjectStore(s3Client, 'my-secret-key', 'encrypt', customEncryption);
+
+// Upload using custom encryption
+await store.upload({
+  Bucket: 'my-bucket',
+  Key: 'file.txt',
+  Body: 'Sensitive data',
+});
+
+// Download using custom decryption
+const result = await store.download({
+  Bucket: 'my-bucket',
+  Key: 'file.txt',
+});
+```
+
+**Custom Encryption Interface:**
+
+```typescript
+interface CustomEncryption {
+  encrypt: (data: Buffer, key: string) => EncryptResult | Promise<EncryptResult>;
+  decrypt: (data: Buffer, key: string, metadata: EncryptionMetadata) => Buffer | Promise<Buffer>;
+}
+
+interface EncryptResult {
+  data: Buffer;           // The encrypted data
+  metadata: EncryptionMetadata;  // Metadata to store for decryption
+}
+
+interface EncryptionMetadata {
+  [key: string]: string;  // Key-value pairs stored in S3 object metadata
+}
+```
+
+**Notes:**
+- Both `encrypt` and `decrypt` functions must be provided together
+- Metadata keys are automatically prefixed with `x-amz-custom-` when stored in S3
+- Custom encryption uses `x-amz-encryption: 'custom'` as the marker in S3 metadata
+- Functions can be synchronous or asynchronous (return Promise)
+
 ### Environment-based Configuration
 
 ```typescript
@@ -282,10 +355,15 @@ Uses scrypt with the following parameters:
 
 Encryption metadata is stored in S3 object metadata:
 
+**Default AES-256-GCM:**
 - `x-amz-iv` - Base64-encoded initialization vector
 - `x-amz-salt` - Base64-encoded salt for key derivation
 - `x-amz-auth-tag` - Base64-encoded authentication tag
-- `x-amz-encryption` - Encryption algorithm identifier
+- `x-amz-encryption` - Set to `aes-256-gcm`
+
+**Custom Encryption:**
+- `x-amz-custom-*` - Custom metadata keys (prefixed automatically)
+- `x-amz-encryption` - Set to `custom`
 
 ## Error Handling
 
@@ -308,7 +386,16 @@ The library is written in TypeScript and exports all types:
 
 ```typescript
 import { S3ObjectStore } from '@techbulls/encrypted-s3-store';
-import type { ModeType, IUpload, IDownload } from '@techbulls/encrypted-s3-store';
+import type {
+  ModeType,
+  IUpload,
+  IDownload,
+  CustomEncryption,
+  EncryptFunction,
+  DecryptFunction,
+  EncryptResult,
+  EncryptionMetadata,
+} from '@techbulls/encrypted-s3-store';
 import type { PutObjectCommandInput, GetObjectCommandInput } from '@techbulls/encrypted-s3-store';
 ```
 
