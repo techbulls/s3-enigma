@@ -140,7 +140,7 @@ export class S3ObjectStore {
       throw new Error('Encryption key is required when mode is "encrypt".');
     }
 
-    this.key = (key || envEncryptionKey || '') as string;
+    this.key = (key ?? envEncryptionKey ?? '') as string;
   }
 
   /**
@@ -194,7 +194,7 @@ export class S3ObjectStore {
    */
   async upload(input: IUpload) {
     /** Validate required input parameters */
-    const bucket = input.Bucket || this.bucket;
+    const bucket = input.Bucket ?? this.bucket;
     if (!bucket) {
       throw new Error('Bucket is required. Provide it in upload() or set a default bucket.');
     }
@@ -283,7 +283,7 @@ export class S3ObjectStore {
 
       /** Construct final metadata and validate size */
       const finalMetadata = {
-        ...(input.Metadata || {}),
+        ...(input.Metadata ?? {}),
         ...customMetadata,
         'x-amz-encryption': 'custom',
       };
@@ -327,7 +327,7 @@ export class S3ObjectStore {
 
     /** Construct final metadata and validate size */
     const finalMetadata = {
-      ...(input.Metadata || {}),
+      ...(input.Metadata ?? {}),
       'x-amz-iv': iv.toString('base64'),
       'x-amz-salt': salt.toString('base64'),
       'x-amz-auth-tag': authTag.toString('base64'),
@@ -389,7 +389,7 @@ export class S3ObjectStore {
    */
   async download(input: IDownload): Promise<DownloadResult> {
     /** Validate required input parameters */
-    const bucket = input.Bucket || this.bucket;
+    const bucket = input.Bucket ?? this.bucket;
     if (!bucket) {
       throw new Error('Bucket is required. Provide it in download() or set a default bucket.');
     }
@@ -428,7 +428,7 @@ export class S3ObjectStore {
     /** Encrypt mode: decrypt the response */
 
     /** Extract encryption metadata from S3 object */
-    const metadata = response.Metadata || {};
+    const metadata = response.Metadata ?? {};
     const encryption = metadata['x-amz-encryption'];
 
     /** Handle custom encryption */
