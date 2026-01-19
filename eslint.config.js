@@ -10,10 +10,11 @@ export default [
   eslintConfigPrettier,
   eslintPluginPrettier,
   {
-    ignores: ['dist/**', 'node_modules/**'],
+    ignores: ['dist/**', 'node_modules/**', '**/*.test.ts', 'vitest.config.ts'],
   },
   {
-    files: ['**/*.ts'],
+    files: ['src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
     languageOptions: {
       parserOptions: {
         project: './tsconfig.json',
