@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-This is `@techbulls/encrypted-s3-store`, a TypeScript library providing transparent end-to-end encryption for AWS S3 objects using AES-256-GCM with scrypt key derivation. It wraps the AWS S3 SDK client to automatically encrypt on upload and decrypt on download.
+This is `@techbulls/s3-enigma`, a TypeScript library providing transparent end-to-end encryption for AWS S3 objects using AES-256-GCM with scrypt key derivation. It wraps the AWS S3 SDK client to automatically encrypt on upload and decrypt on download.
 
 ## Commands
 
@@ -29,7 +29,7 @@ The library consists of four source files in `src/`:
 
 - **index.ts** - Entry point that re-exports `client.ts` and `types.ts`
 - **client.ts** - `S3ObjectStore` class that wraps `S3Client` with `upload()` and `download()` methods
-- **types.ts** - TypeScript interfaces: `IUpload`, `IDownload`, `ModeType`, `CustomEncryption`, etc.
+- **types.ts** - TypeScript interfaces: `UploadOptions`, `DownloadOptions`, `ModeType`, `CustomEncryption`, etc.
 - **utils.ts** - `deriveKey()` function using scrypt for key derivation
 
 ### Encryption Flow

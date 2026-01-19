@@ -1,4 +1,4 @@
-# encrypted-s3-store
+# s3-enigma
 
 A TypeScript library that provides transparent end-to-end encryption for AWS S3 objects using AES-256-GCM encryption with scrypt key derivation.
 
@@ -16,25 +16,26 @@ A TypeScript library that provides transparent end-to-end encryption for AWS S3 
 ## Installation
 
 ```bash
-npm install @techbulls/encrypted-s3-store
+npm install @techbulls/s3-enigma
 ```
 
 or
 
 ```bash
-pnpm install @techbulls/encrypted-s3-store
+pnpm install @techbulls/s3-enigma
 ```
 
 or
 
 ```bash
-yarn add @techbulls/encrypted-s3-store
+yarn add @techbulls/s3-enigma
 ```
 
 ## Quick Start
 
 ```typescript
-import { S3ObjectStore, S3Client } from '@techbulls/encrypted-s3-store';
+import { S3Client } from '@aws-sdk/client-s3';
+import { S3ObjectStore } from '@techbulls/s3-enigma';
 
 // Create an AWS S3 client
 const s3Client = new S3Client({ region: 'us-east-1' });
@@ -71,6 +72,7 @@ The `S3ObjectStore` constructor accepts the following parameters:
 | `key`              | `string`           | Yes\*    | Encryption key for AES-256-GCM or custom encryption                   |
 | `mode`             | `ModeType`         | No       | Operation mode (`'encrypt'` or `'passthrough'`). Default: `'encrypt'` |
 | `customEncryption` | `CustomEncryption` | No       | Custom encrypt/decrypt functions to replace default AES-256-GCM       |
+| `scryptOptions`    | `ScryptOptions`    | No       | Custom scrypt parameters for key derivation (N, r, p)                 |
 
 \*Required when using `encrypt` mode. Can also be provided via `ENCRYPTION_KEY` environment variable.
 
@@ -106,17 +108,17 @@ await store.upload({
   Bucket: 'my-bucket',
   Key: 'file.txt',
   Body: 'content',
-  mode: 'passthrough', // Skip encryption for this upload
+  Mode: 'passthrough', // Skip encryption for this upload
 });
 ```
 
 **Parameters:**
 
-- `input` - `IUpload` object (extends `PutObjectCommandInput`)
+- `input` - `UploadOptions` object (extends `PutObjectCommandInput`)
   - `Bucket` (required) - S3 bucket name
   - `Key` (required) - S3 object key
   - `Body` (required) - Content to encrypt and upload (string, Buffer, or Uint8Array)
-  - `mode` (optional) - Per-operation mode override (`'encrypt'` or `'passthrough'`)
+  - `Mode` (optional) - Per-operation mode override (`'encrypt'` or `'passthrough'`)
   - All other `PutObjectCommandInput` options are supported
 
 **Returns:** `PutObjectCommandOutput` from AWS SDK
@@ -135,7 +137,7 @@ const result = await store.download({
 const result = await store.download({
   Bucket: 'my-bucket',
   Key: 'file.txt',
-  mode: 'passthrough', // Skip decryption for this download
+  Mode: 'passthrough', // Skip decryption for this download
 });
 
 // result.Body is a Readable stream with decrypted content
@@ -143,10 +145,10 @@ const result = await store.download({
 
 **Parameters:**
 
-- `input` - `IDownload` object (extends `GetObjectCommandInput`)
+- `input` - `DownloadOptions` object (extends `GetObjectCommandInput`)
   - `Bucket` (required) - S3 bucket name
   - `Key` (required) - S3 object key
-  - `mode` (optional) - Per-operation mode override (`'encrypt'` or `'passthrough'`)
+  - `Mode` (optional) - Per-operation mode override (`'encrypt'` or `'passthrough'`)
   - All other `GetObjectCommandInput` options are supported
 
 **Returns:**
@@ -161,7 +163,8 @@ const result = await store.download({
 ### Basic Usage
 
 ```typescript
-import { S3ObjectStore, S3Client } from '@techbulls/encrypted-s3-store';
+import { S3Client } from '@aws-sdk/client-s3';
+import { S3ObjectStore } from '@techbulls/s3-enigma';
 
 const s3Client = new S3Client({ region: 'us-west-2' });
 const store = new S3ObjectStore(s3Client, process.env.ENCRYPTION_KEY!);
@@ -211,6 +214,9 @@ await store.upload({
 ### Passthrough Mode (No Encryption)
 
 ```typescript
+import { S3Client } from '@aws-sdk/client-s3';
+import { S3ObjectStore } from '@techbulls/s3-enigma';
+
 // Use passthrough mode for non-sensitive data
 const s3Client = new S3Client({ region: 'us-west-2' });
 const store = new S3ObjectStore(s3Client, 'unused-key', 'passthrough');
@@ -234,7 +240,7 @@ await store.upload({
   Bucket: 'my-bucket',
   Key: 'public-file.txt',
   Body: 'Not sensitive',
-  mode: 'passthrough',
+  Mode: 'passthrough',
 });
 
 // This upload will use encryption (default)
@@ -248,7 +254,7 @@ await store.upload({
 const result = await store.download({
   Bucket: 'my-bucket',
   Key: 'unencrypted-file.txt',
-  mode: 'passthrough',
+  Mode: 'passthrough',
 });
 ```
 
@@ -257,7 +263,8 @@ const result = await store.download({
 You can provide your own encryption/decryption functions to replace the default AES-256-GCM implementation:
 
 ```typescript
-import { S3ObjectStore, CustomEncryption } from '@techbulls/encrypted-s3-store';
+import { S3Client } from '@aws-sdk/client-s3';
+import { S3ObjectStore, CustomEncryption } from '@techbulls/s3-enigma';
 import { createCipheriv, createDecipheriv, randomBytes } from 'crypto';
 
 const customEncryption: CustomEncryption = {
@@ -327,6 +334,9 @@ interface EncryptionMetadata {
 ### Environment-based Configuration
 
 ```typescript
+import { S3Client } from '@aws-sdk/client-s3';
+import { S3ObjectStore } from '@techbulls/s3-enigma';
+
 // Set environment variable:
 // ENCRYPTION_KEY=your-secret-key
 
@@ -373,18 +383,23 @@ Encryption metadata is stored in S3 object metadata:
 The library is written in TypeScript and exports all types:
 
 ```typescript
-import { S3ObjectStore } from '@techbulls/encrypted-s3-store';
+import { S3ObjectStore } from '@techbulls/s3-enigma';
 import type {
   ModeType,
-  IUpload,
-  IDownload,
+  UploadOptions,
+  DownloadOptions,
+  DownloadResult,
+  UploadBody,
   CustomEncryption,
   EncryptFunction,
   DecryptFunction,
   EncryptResult,
   EncryptionMetadata,
-} from '@techbulls/encrypted-s3-store';
-import type { PutObjectCommandInput, GetObjectCommandInput } from '@techbulls/encrypted-s3-store';
+  ScryptOptions,
+} from '@techbulls/s3-enigma';
+
+// AWS SDK types should be imported directly from the AWS SDK
+import type { PutObjectCommandInput, GetObjectCommandInput } from '@aws-sdk/client-s3';
 ```
 
 ## Using the Underlying S3 Client
@@ -392,7 +407,8 @@ import type { PutObjectCommandInput, GetObjectCommandInput } from '@techbulls/en
 The `S3ObjectStore` wraps an S3 client, which you can access for standard S3 operations:
 
 ```typescript
-import { S3Client, ListObjectsV2Command, DeleteObjectCommand } from '@techbulls/encrypted-s3-store';
+import { S3Client, ListObjectsV2Command, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { S3ObjectStore } from '@techbulls/s3-enigma';
 
 const s3Client = new S3Client({ region: 'us-east-1' });
 const store = new S3ObjectStore(s3Client, 'my-key');

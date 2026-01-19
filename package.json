@@ -1,6 +1,6 @@
 {
-  "name": "@techbulls/encrypted-s3-store",
-  "version": "1.1.0",
+  "name": "@techbulls/s3-enigma",
+  "version": "1.0.0",
   "description": "Encrypt and decrypt S3 objects with ease",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -43,12 +43,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/techbulls/encrypted-s3-store.git"
+    "url": "https://github.com/techbulls/s3-enigma.git"
   },
   "bugs": {
-    "url": "https://github.com/techbulls/encrypted-s3-store/issues"
+    "url": "https://github.com/techbulls/s3-enigma/issues"
   },
-  "homepage": "https://github.com/techbulls/encrypted-s3-store#readme",
+  "homepage": "https://github.com/techbulls/s3-enigma#readme",
   "engines": {
     "node": ">=18.0.0"
   },

@@ -12,8 +12,8 @@ import {
   CustomEncryption,
   DownloadResult,
   EncryptionMetadata,
-  IDownload,
-  IUpload,
+  DownloadOptions,
+  UploadOptions,
   ModeType,
   ScryptOptions,
 } from './types.js';
@@ -192,7 +192,7 @@ export class S3ObjectStore {
    * });
    * ```
    */
-  async upload(input: IUpload) {
+  async upload(input: UploadOptions) {
     /** Validate required input parameters */
     const bucket = input.Bucket ?? this.bucket;
     if (!bucket) {
@@ -387,7 +387,7 @@ export class S3ObjectStore {
    * const content = Buffer.concat(chunks).toString('utf8');
    * ```
    */
-  async download(input: IDownload): Promise<DownloadResult> {
+  async download(input: DownloadOptions): Promise<DownloadResult> {
     /** Validate required input parameters */
     const bucket = input.Bucket ?? this.bucket;
     if (!bucket) {

@@ -34,7 +34,7 @@ export type UploadBody = string | Buffer | Uint8Array;
  *
  * @example
  * ```typescript
- * const uploadInput: IUpload = {
+ * const uploadInput: UploadOptions = {
  *   Bucket: 'my-bucket',
  *   Key: 'file.txt',
  *   Body: 'content',
@@ -42,7 +42,7 @@ export type UploadBody = string | Buffer | Uint8Array;
  * };
  * ```
  */
-export interface IUpload extends Omit<PutObjectCommandInput, 'Body'> {
+export interface UploadOptions extends Omit<PutObjectCommandInput, 'Body'> {
   Body?: UploadBody;
   Mode?: ModeType;
 }
@@ -59,14 +59,14 @@ export interface IUpload extends Omit<PutObjectCommandInput, 'Body'> {
  *
  * @example
  * ```typescript
- * const downloadInput: IDownload = {
+ * const downloadInput: DownloadOptions = {
  *   Bucket: 'my-bucket',
  *   Key: 'file.txt',
  *   Mode: 'passthrough' // Override to skip decryption for this download
  * };
  * ```
  */
-export interface IDownload extends GetObjectCommandInput {
+export interface DownloadOptions extends GetObjectCommandInput {
   Mode?: ModeType;
 }
 

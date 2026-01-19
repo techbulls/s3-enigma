@@ -4,13 +4,14 @@
  * This library provides transparent end-to-end encryption for AWS S3 objects
  * using AES-256-GCM encryption with scrypt key derivation.
  *
- * @module encrypted-s3-store
+ * @module s3-enigma
  * @author Aditya Chaphekar <aditya.chaphekar@techbulls.com>
  * @license MIT
  *
  * @example
  * ```typescript
- * import { S3ObjectStore, S3Client } from '@techbulls/encrypted-s3-store';
+ * import { S3Client } from '@aws-sdk/client-s3';
+ * import { S3ObjectStore } from '@techbulls/s3-enigma';
  *
  * const s3Client = new S3Client({ region: 'us-east-1' });
  * const store = new S3ObjectStore(s3Client, 'my-secret-key');

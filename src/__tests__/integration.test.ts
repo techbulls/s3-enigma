@@ -18,7 +18,7 @@ import { config } from 'dotenv';
 config();
 // Check if we have AWS credentials for integration tests
 const hasAwsCredentials = process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY;
-const testBucket = process.env.TEST_S3_BUCKET || 'test-encrypted-s3-store-integration';
+const testBucket = process.env.TEST_S3_BUCKET || 'test-s3-enigma-integration';
 const testKeyPrefix = `integration-test-${Date.now()}/`;
 
 // Helper to read stream to string
