@@ -103,6 +103,17 @@ integration:
   stage: integration
   image: node:20
   <<: *pnpm-setup
+  # Required secrets (set in GitLab Settings > CI/CD > Variables):
+  # - AWS_ACCESS_KEY_ID: AWS access key for S3 access
+  # - AWS_SECRET_ACCESS_KEY: AWS secret key for S3 access
+  # - TEST_S3_BUCKET: S3 bucket name for integration tests
+  # Optional:
+  # - AWS_REGION: AWS region (defaults to us-east-1)
+  variables:
+    AWS_ACCESS_KEY_ID: $AWS_ACCESS_KEY_ID
+    AWS_SECRET_ACCESS_KEY: $AWS_SECRET_ACCESS_KEY
+    AWS_REGION: ${AWS_REGION:-ap-south-1}
+    TEST_S3_BUCKET: $TEST_S3_BUCKET
   script:
     - pnpm run test:integration
   rules:
