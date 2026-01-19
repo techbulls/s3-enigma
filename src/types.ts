@@ -3,10 +3,11 @@
  * Contains configuration interfaces and utility types used throughout the library.
  *
  * @author Aditya Chaphekar <aditya.chaphekar@techbulls.com>
- * @license Apache-2.0
+ * @license MIT
  */
 
 import { GetObjectCommandInput, PutObjectCommandInput } from '@aws-sdk/client-s3';
+import { Readable } from 'node:stream';
 
 /**
  * Operation mode for the S3ObjectStore.
@@ -16,12 +17,20 @@ import { GetObjectCommandInput, PutObjectCommandInput } from '@aws-sdk/client-s3
 export type ModeType = 'encrypt' | 'passthrough';
 
 /**
+ * Supported body types for upload operations.
+ */
+export type UploadBody = string | Buffer | Uint8Array;
+
+/**
  * Upload input options extending S3 PutObjectCommandInput.
  * Allows specifying a per-operation encryption mode override.
  *
- * @extends PutObjectCommandInput
+ * @extends Omit<PutObjectCommandInput, 'Body'>
  *
- * @property mode - Optional override for the operation mode. If not specified, uses the client's default mode.
+ * @property Bucket - S3 bucket name (required if not set as default)
+ * @property Key - S3 object key (required)
+ * @property Body - Content to upload (string, Buffer, or Uint8Array)
+ * @property Mode - Optional override for the operation mode. If not specified, uses the client's default mode.
  *
  * @example
  * ```typescript
@@ -29,11 +38,12 @@ export type ModeType = 'encrypt' | 'passthrough';
  *   Bucket: 'my-bucket',
  *   Key: 'file.txt',
  *   Body: 'content',
- *   mode: 'passthrough' // Override to skip encryption for this upload
+ *   Mode: 'passthrough' // Override to skip encryption for this upload
  * };
  * ```
  */
-export interface IUpload extends PutObjectCommandInput {
+export interface IUpload extends Omit<PutObjectCommandInput, 'Body'> {
+  Body?: UploadBody;
   Mode?: ModeType;
 }
 
@@ -43,19 +53,36 @@ export interface IUpload extends PutObjectCommandInput {
  *
  * @extends GetObjectCommandInput
  *
- * @property mode - Optional override for the operation mode. If not specified, uses the client's default mode.
+ * @property Bucket - S3 bucket name (required if not set as default)
+ * @property Key - S3 object key (required)
+ * @property Mode - Optional override for the operation mode. If not specified, uses the client's default mode.
  *
  * @example
  * ```typescript
  * const downloadInput: IDownload = {
  *   Bucket: 'my-bucket',
  *   Key: 'file.txt',
- *   mode: 'passthrough' // Override to skip decryption for this download
+ *   Mode: 'passthrough' // Override to skip decryption for this download
  * };
  * ```
  */
 export interface IDownload extends GetObjectCommandInput {
   Mode?: ModeType;
+}
+
+/**
+ * Result returned from download operations.
+ *
+ * @property Body - Readable stream containing decrypted content
+ * @property ContentType - MIME type of the content (if available)
+ * @property ContentLength - Size of the content in bytes (if available)
+ * @property Metadata - S3 object metadata (key-value pairs)
+ */
+export interface DownloadResult {
+  Body: Readable;
+  ContentType?: string;
+  ContentLength?: number;
+  Metadata?: Record<string, string>;
 }
 
 /**
@@ -124,4 +151,29 @@ export type DecryptFunction = (
 export interface CustomEncryption {
   encrypt: EncryptFunction;
   decrypt: DecryptFunction;
+}
+
+/**
+ * Scrypt key derivation parameters.
+ * Higher values increase security but also increase computation time and memory usage.
+ *
+ * @property N - CPU/memory cost parameter. Must be a power of 2. Default: 16384 (2^14).
+ *               Higher values increase resistance to brute-force attacks.
+ * @property r - Block size parameter. Default: 8.
+ * @property p - Parallelization parameter. Default: 1.
+ *
+ * @example
+ * ```typescript
+ * // For higher security (slower)
+ * const store = new S3ObjectStore(s3Client, 'key', 'encrypt', undefined, {
+ *   N: 65536, // 2^16, 4x more secure than default
+ *   r: 8,
+ *   p: 1,
+ * });
+ * ```
+ */
+export interface ScryptOptions {
+  N?: number;
+  r?: number;
+  p?: number;
 }

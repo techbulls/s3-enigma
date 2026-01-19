@@ -308,16 +308,17 @@ interface CustomEncryption {
 }
 
 interface EncryptResult {
-  data: Buffer;           // The encrypted data
-  metadata: EncryptionMetadata;  // Metadata to store for decryption
+  data: Buffer; // The encrypted data
+  metadata: EncryptionMetadata; // Metadata to store for decryption
 }
 
 interface EncryptionMetadata {
-  [key: string]: string;  // Key-value pairs stored in S3 object metadata
+  [key: string]: string; // Key-value pairs stored in S3 object metadata
 }
 ```
 
 **Notes:**
+
 - Both `encrypt` and `decrypt` functions must be provided together
 - Metadata keys are automatically prefixed with `x-amz-custom-` when stored in S3
 - Custom encryption uses `x-amz-encryption: 'custom'` as the marker in S3 metadata
@@ -356,29 +357,16 @@ Uses scrypt with the following parameters:
 Encryption metadata is stored in S3 object metadata:
 
 **Default AES-256-GCM:**
+
 - `x-amz-iv` - Base64-encoded initialization vector
 - `x-amz-salt` - Base64-encoded salt for key derivation
 - `x-amz-auth-tag` - Base64-encoded authentication tag
 - `x-amz-encryption` - Set to `aes-256-gcm`
 
 **Custom Encryption:**
+
 - `x-amz-custom-*` - Custom metadata keys (prefixed automatically)
 - `x-amz-encryption` - Set to `custom`
-
-## Error Handling
-
-The library throws descriptive errors for common issues:
-
-```typescript
-try {
-  await store.upload({ Bucket: 'my-bucket', Key: 'test.txt', Body: 'content' });
-} catch (error) {
-  // Handle errors:
-  // - "Encryption key not provided."
-  // - "Body is required for upload"
-  // - "No body returned from S3"
-}
-```
 
 ## TypeScript
 
@@ -425,6 +413,84 @@ await store.client.send(
   })
 );
 ```
+
+## Advanced Configuration
+
+### Custom Scrypt Parameters
+
+For higher security requirements, you can configure the scrypt key derivation parameters:
+
+```typescript
+const store = new S3ObjectStore(
+  s3Client,
+  'your-key',
+  'encrypt',
+  undefined, // no custom encryption
+  {
+    N: 65536, // 2^16, 4x more secure than default (16384)
+    r: 8, // block size (default)
+    p: 1, // parallelization (default)
+  }
+);
+```
+
+Higher `N` values increase security but also increase computation time and memory usage.
+
+## Error Handling
+
+The library throws descriptive errors. Here's how to handle common cases:
+
+```typescript
+try {
+  await store.upload({
+    Bucket: 'my-bucket',
+    Key: 'file.txt',
+    Body: 'content',
+  });
+} catch (error) {
+  if (error instanceof Error) {
+    if (error.message.includes('Bucket is required')) {
+      console.error('Missing bucket name');
+    } else if (error.message.includes('encryption metadata is missing')) {
+      console.error('Trying to decrypt an unencrypted file - use passthrough mode');
+    } else if (error.message.includes('Failed to upload')) {
+      console.error('S3 upload failed - check credentials and permissions');
+    } else {
+      console.error('Error:', error.message);
+    }
+  }
+}
+```
+
+## Security Best Practices
+
+1. **Key Management**
+   - Never hardcode encryption keys in source code
+   - Use environment variables or secret management services (AWS Secrets Manager, HashiCorp Vault)
+   - Rotate keys periodically
+
+2. **Key Storage**
+   - Store keys in encrypted form when at rest
+   - Never commit keys to version control
+
+3. **Defense in Depth**
+   - Consider using this library WITH S3 server-side encryption for additional protection
+   - Use HTTPS for all S3 operations (default with AWS SDK)
+   - Enable AWS CloudTrail for audit logs
+
+4. **Access Control**
+   - Use least-privilege IAM policies
+   - Enable S3 bucket versioning for recovery
+
+## Platform Support
+
+This library is **Node.js only** and does not support browsers. It uses Node.js built-in modules:
+
+- `node:crypto` (for AES-256-GCM encryption and scrypt)
+- `node:stream` (for streaming)
+- `node:util` (for promisify)
+
+For browser environments, consider using server-side encryption or alternative libraries that use the Web Crypto API.
 
 ## Requirements
 

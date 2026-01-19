@@ -6,7 +6,7 @@
  *
  * @module encrypted-s3-store
  * @author Aditya Chaphekar <aditya.chaphekar@techbulls.com>
- * @license Apache-2.0
+ * @license MIT
  *
  * @example
  * ```typescript

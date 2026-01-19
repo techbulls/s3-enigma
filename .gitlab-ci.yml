@@ -1,0 +1,122 @@
+stages:
+  - lint
+  - build
+  - test
+  - integration
+
+variables:
+  PNPM_VERSION: '10'
+
+.pnpm-setup: &pnpm-setup
+  before_script:
+    - corepack enable
+    - corepack prepare pnpm@${PNPM_VERSION} --activate
+    - pnpm install
+
+lint:
+  stage: lint
+  image: node:20
+  <<: *pnpm-setup
+  script:
+    - pnpm run lint
+    - pnpm run format:check
+  cache:
+    key: pnpm-$CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .pnpm-store/
+
+build:
+  stage: build
+  image: node:20
+  <<: *pnpm-setup
+  script:
+    - pnpm run build
+  artifacts:
+    paths:
+      - dist/
+    expire_in: 1 hour
+  cache:
+    key: pnpm-$CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .pnpm-store/
+
+test:node18:
+  stage: test
+  image: node:18
+  <<: *pnpm-setup
+  script:
+    - pnpm run test:unit
+  cache:
+    key: pnpm-node18-$CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .pnpm-store/
+
+test:node20:
+  stage: test
+  image: node:20
+  <<: *pnpm-setup
+  script:
+    - pnpm run test:unit
+  cache:
+    key: pnpm-node20-$CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .pnpm-store/
+
+test:node22:
+  stage: test
+  image: node:22
+  <<: *pnpm-setup
+  script:
+    - pnpm run test:unit
+  cache:
+    key: pnpm-node22-$CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .pnpm-store/
+
+test:coverage:
+  stage: test
+  image: node:20
+  <<: *pnpm-setup
+  script:
+    - pnpm run test:coverage
+  coverage: '/All files[^|]*\|[^|]*\s+([\d\.]+)/'
+  artifacts:
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+    paths:
+      - coverage/
+    expire_in: 1 week
+  cache:
+    key: pnpm-$CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .pnpm-store/
+
+integration:
+  stage: integration
+  image: node:20
+  <<: *pnpm-setup
+  script:
+    - pnpm run test:integration
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: on_success
+    - if: $AWS_ACCESS_KEY_ID && $AWS_SECRET_ACCESS_KEY && $TEST_S3_BUCKET
+      when: manual
+      allow_failure: true
+  needs:
+    - lint
+    - build
+    - test:node20
+  cache:
+    key: pnpm-$CI_COMMIT_REF_SLUG
+    paths:
+      - node_modules/
+      - .pnpm-store/
