@@ -38,6 +38,9 @@ importers:
       aws-sdk-client-mock-jest:
         specifier: ^4.1.0
         version: 4.1.0(aws-sdk-client-mock@4.1.0)(vitest@4.0.17(@types/node@25.0.3))
+      dotenv:
+        specifier: ^17.2.3
+        version: 17.2.3
       eslint:
         specifier: ^9.39.2
         version: 9.39.2
@@ -1124,6 +1127,10 @@ packages:
   diff@5.2.0:
     resolution: {integrity: sha512-uIFDxqpRZGZ6ThOk84hEfqWoHx2devRFvpTZcTHur85vImfaxUbTW9Ryh4CpCuDnToOP1CEtXKIgytHBPVff5A==}
     engines: {node: '>=0.3.1'}
+
+  dotenv@17.2.3:
+    resolution: {integrity: sha512-JVUnt+DUIzu87TABbhPmNfVdBDt18BLOWjMUFJMSi/Qqg7NTYtabbvSNJGOJ7afbRuv9D/lngizHtP7QyLQ+9w==}
+    engines: {node: '>=12'}
 
   es-module-lexer@1.7.0:
     resolution: {integrity: sha512-jEQoCwk8hyb2AZziIOLhDqpm5+2ww5uIE6lkO/6jcOCusfk6LhMHpXXfBLXTZ7Ydyt0j4VoUQv6uGNYbdW+kBA==}
@@ -3131,6 +3138,8 @@ snapshots:
   deep-is@0.1.4: {}
 
   diff@5.2.0: {}
+
+  dotenv@17.2.3: {}
 
   es-module-lexer@1.7.0: {}
 

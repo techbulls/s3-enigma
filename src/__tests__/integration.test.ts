@@ -13,7 +13,9 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { S3Client, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { S3ObjectStore } from '../client.js';
 import { Readable } from 'node:stream';
+import { config } from 'dotenv';
 
+config();
 // Check if we have AWS credentials for integration tests
 const hasAwsCredentials = process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY;
 const testBucket = process.env.TEST_S3_BUCKET || 'test-encrypted-s3-store-integration';
