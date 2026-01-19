@@ -103,15 +103,16 @@ test:coverage:
 
 sonarqube:
   stage: sonar
-  image: node:20
-  <<: *pnpm-setup
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: ['']
   # Required secrets (set in GitLab Settings > CI/CD > Variables):
   # - SONAR_TOKEN: SonarQube authentication token
   variables:
     SONAR_USER_HOME: '${CI_PROJECT_DIR}/.sonar'
     GIT_DEPTH: '0'
   script:
-    - pnpm dlx sonar-scanner
+    - sonar-scanner
       -Dsonar.projectKey=internal_object-store_s3-object-store_76e3957e-03fc-4d72-8b4d-0a96071c3a5b
       -Dsonar.sources=src
       -Dsonar.exclusions=src/__tests__/**,**/*.test.ts
