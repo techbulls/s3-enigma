@@ -5,6 +5,12 @@ stages:
   - sonar
   - integration
 
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      when: never
+    - when: always
+
 variables:
   PNPM_VERSION: '10'
   SONAR_HOST_URL: 'https://sonar.tbls.in'
