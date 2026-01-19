@@ -2,10 +2,12 @@ stages:
   - lint
   - build
   - test
+  - sonar
   - integration
 
 variables:
   PNPM_VERSION: '10'
+  SONAR_HOST_URL: 'https://sonar.tbls.in'
 
 .pnpm-setup: &pnpm-setup
   before_script:
@@ -98,6 +100,35 @@ test:coverage:
     paths:
       - node_modules/
       - .pnpm-store/
+
+sonarqube:
+  stage: sonar
+  image: node:20
+  <<: *pnpm-setup
+  # Required secrets (set in GitLab Settings > CI/CD > Variables):
+  # - SONAR_TOKEN: SonarQube authentication token
+  variables:
+    SONAR_USER_HOME: '${CI_PROJECT_DIR}/.sonar'
+    GIT_DEPTH: '0'
+  script:
+    - pnpm dlx sonar-scanner
+      -Dsonar.projectKey=internal_object-store_s3-object-store_76e3957e-03fc-4d72-8b4d-0a96071c3a5b
+      -Dsonar.sources=src
+      -Dsonar.exclusions=src/__tests__/**,**/*.test.ts
+      -Dsonar.tests=src/__tests__
+      -Dsonar.test.inclusions=**/*.test.ts
+      -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info
+      -Dsonar.typescript.tsconfigPath=tsconfig.json
+      -Dsonar.host.url=$SONAR_HOST_URL
+      -Dsonar.token=$SONAR_TOKEN
+  needs:
+    - job: test:coverage
+      artifacts: true
+  cache:
+    key: sonar-$CI_COMMIT_REF_SLUG
+    paths:
+      - .sonar/cache
+  allow_failure: true
 
 integration:
   stage: integration
