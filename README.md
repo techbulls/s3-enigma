@@ -1,5 +1,22 @@
 # s3-enigma
 
+[![CI/CD](https://github.com/techbulls/s3-enigma/actions/workflows/ci.yml/badge.svg)](https://github.com/techbulls/s3-enigma/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/@techbulls/s3-enigma.svg)](https://www.npmjs.com/package/@techbulls/s3-enigma)
+[![npm downloads](https://img.shields.io/npm/dm/@techbulls/s3-enigma.svg)](https://www.npmjs.com/package/@techbulls/s3-enigma)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Node.js Version](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen.svg)](https://nodejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-blue.svg)](https://www.typescriptlang.org/)
+[![pnpm](https://img.shields.io/badge/maintained%20with-pnpm-cc00ff.svg)](https://pnpm.io/)
+
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=coverage)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+[![Maintainability Rating](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=sqale_rating)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+[![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+[![Reliability Rating](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+[![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+[![Bugs](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=bugs)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+[![Code Smells](https://sonarcloud.io/api/project_badges/measure?project=techbulls_s3-enigma&metric=code_smells)](https://sonarcloud.io/summary/new_code?id=techbulls_s3-enigma)
+
 A TypeScript library that provides transparent end-to-end encryption for AWS S3 objects using AES-256-GCM encryption with scrypt key derivation.
 
 ## Features
